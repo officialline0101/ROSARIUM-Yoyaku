@@ -815,6 +815,28 @@
         }
 
         /* 選択があるカテゴリーボタンの目印（別カテゴリー表示中でも選択済みが分かるように） */
+        /* アートの本数選択パネル */
+        .art-count {
+            margin: 0 0 10px;
+            padding: 10px 10px 0;
+            border: 1px dashed #13ca5e;
+            border-radius: 6px;
+            background-color: #f6fdf9;
+        }
+
+        .art-count-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .art-count button.selected {
+            outline: 1px solid #2b2b2b;
+            outline-offset: 2px;
+            box-shadow: 0 0 0 3px #13ca5e;
+        }
+
         .menu-sections button.has-selection {
             border: 2px solid #13ca5e;
             background-color: #eafaf0;
@@ -912,7 +934,16 @@
                 <button type="button" id="s_hand_5" data-time="130" onclick="selectSymptom(this)">フレンチ 6500円〜</button>
                 <button type="button" id="s_hand_6" data-time="170" onclick="selectSymptom(this)">季節の定額ネイル　simple 6500円</button>
                 <button type="button" id="s_hand_7" data-time="170" onclick="selectSymptom(this)">季節の定額ネイル　design 7500円</button>
-                <button type="button" id="s_hand_9" data-time="110" onclick="selectSymptom(this)">アート2本〜10本 6000円〜</button>
+                <button type="button" id="s_hand_9" data-time="0" onclick="selectSymptom(this)">アート ￥6,000～</button>
+                <!-- アートの本数選択（「アート」をタップすると表示。料金は内容により変動するため時間のみ表示） -->
+                <div id="art-count-panel" class="art-count" style="display:none;">
+                    <div class="art-count-title">▼ アートの本数をお選びください<span class="required">必須</span></div>
+                    <button type="button" id="art_count_2" data-time="150" data-label="2本まで" onclick="selectArtCount(this)">アート2本まで 150分</button>
+                    <button type="button" id="art_count_4" data-time="180" data-label="4本まで" onclick="selectArtCount(this)">アート4本まで 180分</button>
+                    <button type="button" id="art_count_6" data-time="210" data-label="6本まで" onclick="selectArtCount(this)">アート6本まで 210分</button>
+                    <button type="button" id="art_count_8" data-time="240" data-label="8本まで" onclick="selectArtCount(this)">アート8本まで 240分</button>
+                    <button type="button" id="art_count_10" data-time="270" data-label="10本" onclick="selectArtCount(this)">アート10本 270分</button>
+                </div>
                 <button type="button" id="s_hand_8" data-time="65" onclick="selectSymptom(this)">1週間以内の部分お直し 0円</button>
             </div>
             <div class="labeltyuuou"><span class="highlight-text">オプション</span><span class="required">必須</span></div>
@@ -1160,6 +1191,8 @@
         function applyPreviousSelection() {
             const savedSymptoms = JSON.parse(localStorage.getItem('selectedSymptoms') || '[]');
             const savedIrradiations = JSON.parse(localStorage.getItem('selectedIrradiations') || '[]');
+            // ※clearAllSelections()→再集計で上書きされる前に、前回のアート本数を控えておく
+            const savedArtCount = localStorage.getItem('selectedArtCount') || '';
 
             if (savedSymptoms.length === 0 && savedIrradiations.length === 0) {
                 alert('前回のメニューが見つかりません💦');
@@ -1178,6 +1211,12 @@
                 const btn = document.getElementById(id);
                 if (btn) btn.classList.add('active');
             });
+
+            // ✅ アートの本数も復元（アートが選択されている場合のみ）
+            if (savedArtCount && savedSymptoms.includes(ART_BUTTON_ID)) {
+                const countBtn = document.getElementById(savedArtCount);
+                if (countBtn && countBtn.closest('#art-count-panel')) countBtn.classList.add('selected');
+            }
 
             // ✅ 選択があるカテゴリーのうち、最初のものを表示
             const firstId = savedSymptoms[0] || savedIrradiations[0];
@@ -1279,7 +1318,66 @@
             const calendarContainer = document.querySelector('.calendar-container');
             // カテゴリーをまたいで、メニューが1つでも選択されていればカレンダーを表示
             const hasActive = document.querySelectorAll('.symptoms button.active').length > 0;
-            calendarContainer.style.display = hasActive ? 'block' : 'none';
+            // アート選択中で本数が未選択の間は、所要時間が確定しないためカレンダーを出さない
+            calendarContainer.style.display = (hasActive && !isArtCountMissing()) ? 'block' : 'none';
+        }
+
+        // ===== アート（本数で所要時間が変わるメニュー） =====
+        const ART_BUTTON_ID = 's_hand_9';
+
+        function getSelectedArtCountButton() {
+            return document.querySelector('#art-count-panel button.selected');
+        }
+
+        // アートが選択されているのに本数が未選択かどうか
+        function isArtCountMissing() {
+            const artBtn = document.getElementById(ART_BUTTON_ID);
+            return !!artBtn && artBtn.classList.contains('active') && !getSelectedArtCountButton();
+        }
+
+        // アートの選択状態に合わせて本数パネルを表示／非表示（非表示時は本数もリセット）
+        function syncArtCountPanel() {
+            const artBtn = document.getElementById(ART_BUTTON_ID);
+            const panel = document.getElementById('art-count-panel');
+            if (!artBtn || !panel) return;
+            const artActive = artBtn.classList.contains('active');
+            panel.style.display = artActive ? 'block' : 'none';
+            if (!artActive) {
+                panel.querySelectorAll('button.selected').forEach(b => b.classList.remove('selected'));
+            }
+        }
+
+        // メニューボタンの表示名（予約内容・送信用）。
+        // ※送信時にカンマ区切りで結合するため、名前にカンマ（￥6,000 など）を含めないこと
+        function getMenuLabel(btn) {
+            if (btn.id === ART_BUTTON_ID) {
+                const countBtn = getSelectedArtCountButton();
+                return countBtn ? `アート（${countBtn.dataset.label}） 6000円〜` : 'アート 6000円〜';
+            }
+            return btn.textContent.trim();
+        }
+
+        // メニューボタンの所要時間（分）。アートは選択した本数の時間を使う
+        function getMenuTime(btn) {
+            if (btn.id === ART_BUTTON_ID) {
+                const countBtn = getSelectedArtCountButton();
+                return countBtn ? (parseInt(countBtn.dataset.time, 10) || 0) : 0;
+            }
+            return parseInt(btn.dataset.time, 10) || 0;
+        }
+
+        // アートの本数を選択（1つだけ選択可）
+        function selectArtCount(button) {
+            selectedFullDate = '';
+
+            document.querySelectorAll('#art-count-panel button').forEach(b => b.classList.remove('selected'));
+            button.classList.add('selected');
+
+            recomputeSelections();
+            updateCategoryIndicators();
+            updateCalendarVisibility();
+            fetchAvailability(currentDate);
+            updateDisplayInfo();
         }
 
         // 初期状態でカレンダーを非表示にする
@@ -1323,9 +1421,10 @@
         // 全カテゴリーを横断して、選択中のメニュー・オプションを集計する
         function recomputeSelections() {
             // メニュー（全カテゴリーの選択中ボタン）
+            syncArtCountPanel();
             const activeSymptomButtons = document.querySelectorAll('.symptoms button.active');
-            selectedSymptom = Array.from(activeSymptomButtons).map(btn => btn.textContent.trim());
-            selectedMenuTime = Array.from(activeSymptomButtons).reduce((sum, btn) => sum + (parseInt(btn.dataset.time, 10) || 0), 0);
+            selectedSymptom = Array.from(activeSymptomButtons).map(btn => getMenuLabel(btn));
+            selectedMenuTime = Array.from(activeSymptomButtons).reduce((sum, btn) => sum + getMenuTime(btn), 0);
 
             // オプション（全カテゴリーの選択中ボタン）
             const activeOptionButtons = document.querySelectorAll('.irradiations button.active');
@@ -1346,6 +1445,8 @@
             // 復元用に保存（全カテゴリー横断）
             localStorage.setItem('selectedSymptoms', JSON.stringify(Array.from(activeSymptomButtons).map(btn => btn.id)));
             localStorage.setItem('selectedIrradiations', JSON.stringify(Array.from(activeOptionButtons).map(btn => btn.id)));
+            const artCountBtn = getSelectedArtCountButton();
+            localStorage.setItem('selectedArtCount', artCountBtn ? artCountBtn.id : '');
         }
 
         // 選択があるカテゴリーボタンに目印（✓）を付ける
@@ -1362,6 +1463,7 @@
         // すべての選択を解除する
         function clearAllSelections() {
             document.querySelectorAll('.symptoms button.active, .irradiations button.active').forEach(btn => btn.classList.remove('active'));
+            syncArtCountPanel();
             selectedSymptom = [];
             selectedMenuTime = 0;
             irradiationsCount = '';
@@ -1459,6 +1561,11 @@
 
             if (!formData.selectedSymptom) {
                 alert('メニューを選択してください。');
+                return;
+            }
+
+            if (isArtCountMissing()) {
+                alert('アートの本数を選択してください。');
                 return;
             }
 
