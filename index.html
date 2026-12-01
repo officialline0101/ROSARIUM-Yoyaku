@@ -815,6 +815,16 @@
         }
 
         /* 選択があるカテゴリーボタンの目印（別カテゴリー表示中でも選択済みが分かるように） */
+        /* メニュー・オプションボタン内の説明文 */
+        .menu-desc {
+            display: block;
+            margin-top: 4px;
+            font-size: 12px;
+            font-weight: normal;
+            color: #555555;
+            line-height: 1.5;
+        }
+
         /* アートの本数選択パネル */
         .art-count {
             margin: 0 0 10px;
@@ -1060,10 +1070,16 @@
             <div class="symptoms">
                 <button type="button" id="s_relax_1" data-time="35" onclick="selectSymptom(this)">手元うるおいトリートメント20分 2500円</button>
                 <button type="button" id="s_relax_2" data-time="45" onclick="selectSymptom(this)">ドライヘッドスパ30分 3800円</button>
+                <button type="button" id="s_relax_3" data-time="60" data-label="上半身 集中ケア30分 3000円" onclick="selectSymptom(this)">上半身 集中ケア30分 3000円<span class="menu-desc">気になる部分に合わせて上半身・下半身のどちらかを集中してケアします。</span></button>
+                <button type="button" id="s_relax_4" data-time="60" data-label="下半身 集中ケア30分 3000円" onclick="selectSymptom(this)">下半身 集中ケア30分 3000円<span class="menu-desc">気になる部分に合わせて上半身・下半身のどちらかを集中してケアします。</span></button>
+                <button type="button" id="s_relax_5" data-time="90" data-label="全身ケア60分 5500円" onclick="selectSymptom(this)">全身ケア60分 5500円<span class="menu-desc">全身をゆっくりほぐしながら、ストレッチを取り入れて身体を整えていきます。</span></button>
             </div>
             <div class="labeltyuuou"><span class="highlight-text">オプション</span><span class="required">必須</span></div>
             <div class="irradiations">
                 <button type="button" id="o_relax_none" data-time="0" onclick="selectirradiations(this)">オプションなし</button>
+                <button type="button" id="o_relax_1" data-time="15" data-label="クイックドライヘッドスパ15分 2200円" onclick="selectirradiations(this)">クイックドライヘッドスパ +15分 +2200円<span class="menu-desc">頭の重さ・目の疲れ・リラックスしたい時に。</span></button>
+                <button type="button" id="o_relax_2" data-time="20" data-label="手元潤いトリートメント20分 1800円" onclick="selectirradiations(this)">手元潤いトリートメント +20分 +1800円<span class="menu-desc">手～腕をやさしくほぐし、うるおいを与えてケア。</span></button>
+                <button type="button" id="o_relax_3" data-time="20" data-label="ひざ下オイルリンパ20分 2500円" onclick="selectirradiations(this)">ひざ下オイルリンパ +20分 +2500円<span class="menu-desc">ひざ下～足先をオイルで流し、脚のだるさ・むくみをすっきり。</span></button>
             </div>
         </div>
 
@@ -1354,7 +1370,8 @@
                 const countBtn = getSelectedArtCountButton();
                 return countBtn ? `アート（${countBtn.dataset.label}） 6000円〜` : 'アート 6000円〜';
             }
-            return btn.textContent.trim();
+            // 説明文付きのボタンは data-label を名前として使う（説明文を送信内容に含めないため）
+            return btn.dataset.label || btn.textContent.trim();
         }
 
         // メニューボタンの所要時間（分）。アートは選択した本数の時間を使う
@@ -1428,7 +1445,7 @@
 
             // オプション（全カテゴリーの選択中ボタン）
             const activeOptionButtons = document.querySelectorAll('.irradiations button.active');
-            irradiationsCount = Array.from(activeOptionButtons).map(btn => btn.textContent.trim()).join(', ');
+            irradiationsCount = Array.from(activeOptionButtons).map(btn => getMenuLabel(btn)).join(', ');
             selectedirradiationsTime = Array.from(activeOptionButtons).reduce((sum, btn) => sum + (parseInt(btn.dataset.time, 10) || 0), 0);
 
             // コース：選択があるカテゴリー名を集約（例：ハンドネイル、フットネイル）
